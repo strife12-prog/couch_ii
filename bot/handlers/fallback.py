@@ -3,6 +3,7 @@ from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
+from bot import catalog
 from bot.handlers.coach import run_coach_agent, transcribe_message_voice
 from bot.handlers.food import MANUAL_RE, food_text
 
@@ -14,7 +15,7 @@ async def free_text(message: Message, state: FSMContext, user: dict, bot: Bot):
     if not user.get("cal_target"):
         await message.answer("Сначала давай заполним профиль 👉 /start")
         return
-    if MANUAL_RE.match(message.text):
+    if MANUAL_RE.match(message.text) or catalog.match_local_food(message.text):
         await food_text(message, state, user, bot)
         return
     # Свободный текст сразу идёт персональному ИИ-тренеру с автозаписью и личной памятью

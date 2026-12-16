@@ -560,9 +560,26 @@ async def coach_clear_cb(call: CallbackQuery, user: dict):
     await call.answer("История диалога очищена 🧹", show_alert=True)
 
 
+PRO_ONLY_ASKS = {"progress", "week", "menu"}
+
+
 @router.callback_query(F.data.startswith("ask:"))
 async def coach_quick(call: CallbackQuery, state: FSMContext, user: dict, bot: Bot):
     key = call.data.split(":")[1]
+    if key in PRO_ONLY_ASKS and not db.is_premium(user):
+        await call.answer("Доступно в 💎 Премиум", show_alert=False)
+        titles = {
+            "progress": "📈 ИИ-прогрессия рабочих весов",
+            "week": "🧠 Глубокий ИИ-анализ недели",
+            "menu": "🥗 Персональное меню под твои КБЖУ",
+        }
+        await call.message.answer(
+            f"💎 <b>{titles[key]} — функция Премиума</b>\n\n"
+            "<blockquote>В Премиуме ИИ анализирует твои рекорды PR, дневник питания и память, "
+            "рассчитывает точные веса на следующие тренировки, собирает меню и работает без дневных лимитов.</blockquote>",
+            reply_markup=premium_kb(),
+        )
+        return
     question = await _week_question(user) if key == "week" else QUICK_QUESTIONS.get(key)
     await call.answer()
     if not question:

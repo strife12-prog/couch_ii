@@ -93,6 +93,17 @@ CREATE TABLE IF NOT EXISTS user_memory (
     updated_at  TEXT DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_memory_user ON user_memory(user_id);
+CREATE TABLE IF NOT EXISTS favorite_meals (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL,
+    description TEXT NOT NULL,
+    calories    REAL DEFAULT 0,
+    protein     REAL DEFAULT 0,
+    fat         REAL DEFAULT 0,
+    carbs       REAL DEFAULT 0,
+    created_at  TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_fav_meals_user ON favorite_meals(user_id);
 CREATE TABLE IF NOT EXISTS ai_usage (
     user_id INTEGER NOT NULL,
     day     TEXT NOT NULL,
@@ -484,6 +495,92 @@ async def get_workout_plan(uid: int) -> str:
 
 async def set_workout_plan(uid: int, plan_text: str) -> None:
     await update_user(uid, workout_plan=(plan_text or "").strip()[:3500])
+
+
+async def repeat_last_workout(uid: int) -> tuple[dict | None, list[dict]]:
+    """Копирует последнюю тренировку (включая подходы) на сегодня. Возвращает (workout, new_prs)."""
+    recent = await recent_workouts(uid, 1)
+    if not recent:
+        return None, []
+    last = recent[0]
+    wid = await add_workout(uid, last["description"], last["duration_min"], last["calories_burned"])
+    exercises = [
+        {"name": s["exercise"], "sets": s["sets"], "reps": s["reps"], "weight_kg": s["weight_kg"]}
+        for s in last.get("sets") or []
+    ]
+    new_prs = await add_workout_sets(uid, wid, exercises) if exercises else []
+    copied = (await recent_workouts(uid, 1))[0]
+    return copied, new_prs
+
+
+# ---------------- favorite meals (free 1-tap) ----------------
+
+async def add_favorite_meal(
+    uid: int, description: str, kcal: float, p: float, f: float, c: float
+) -> int:
+    return await _exec(
+        "INSERT INTO favorite_meals (user_id, description, calories, protein, fat, carbs) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (uid, description[:120], kcal, p, f, c),
+    )
+
+
+async def get_favorite_meals(uid: int, limit: int = 12) -> list[dict]:
+    return await _fetchall(
+        "SELECT * FROM favorite_meals WHERE user_id = ? ORDER BY id DESC LIMIT ?", (uid, limit)
+    )
+
+
+async def get_favorite_meal(uid: int, fav_id: int) -> dict | None:
+    return await _fetchone(
+        "SELECT * FROM favorite_meals WHERE id = ? AND user_id = ?", (fav_id, uid)
+    )
+
+
+async def delete_favorite_meal(uid: int, fav_id: int) -> None:
+    await _exec("DELETE FROM favorite_meals WHERE id = ? AND user_id = ?", (fav_id, uid))
+
+
+# ---------------- streaks & lifetime stats ----------------
+
+async def user_streak(uid: int) -> int:
+    """Количество дней подряд (включая сегодня или вчера), когда велась запись еды или тренировок."""
+    rows = await _fetchall(
+        "SELECT DISTINCT day FROM ("
+        "SELECT day FROM meals WHERE user_id = ? "
+        "UNION SELECT day FROM workouts WHERE user_id = ? "
+        "UNION SELECT day FROM water_logs WHERE user_id = ? AND ml > 0"
+        ") ORDER BY day DESC LIMIT 90",
+        (uid, uid, uid),
+    )
+    days = {r["day"] for r in rows}
+    if not days:
+        return 0
+    cur = date.fromisoformat(today())
+    if cur.isoformat() not in days:
+        cur -= timedelta(days=1)
+        if cur.isoformat() not in days:
+            return 0
+    streak = 0
+    while cur.isoformat() in days:
+        streak += 1
+        cur -= timedelta(days=1)
+    return streak
+
+
+async def lifetime_stats(uid: int) -> dict:
+    wk = await _fetchone("SELECT COUNT(*) AS n FROM workouts WHERE user_id = ?", (uid,))
+    st = await _fetchone(
+        "SELECT COALESCE(SUM(tonnage), 0) AS ton, COALESCE(SUM(is_pr), 0) AS prs "
+        "FROM workout_sets WHERE user_id = ?",
+        (uid,),
+    )
+    return {
+        "workouts": wk["n"],
+        "tonnage": round(st["ton"], 1),
+        "prs": st["prs"],
+        "streak": await user_streak(uid),
+    }
 
 
 # ---------------- weight ----------------

@@ -12,7 +12,6 @@ BTN_WEIGHT = "⚖️ Вес"
 BTN_PROFILE = "👤 Профиль"
 BTN_PREMIUM = "💎 Премиум"
 
-# Включаем и старые подписи кнопок для плавного перехода у существующих пользователей
 MENU_BUTTONS = {
     BTN_WORKOUT, BTN_COACH, BTN_FOOD, BTN_TODAY, BTN_WEEK, BTN_WEIGHT, BTN_PROFILE, BTN_PREMIUM,
     "🍽 Записать еду", "🏋️ Тренировка",
@@ -77,12 +76,25 @@ def confirm_kb(prefix: str):
 
 def notebook_kb():
     kb = InlineKeyboardBuilder()
-    kb.button(text="➕ Записать тренировку", callback_data="wk:add")
+    kb.button(text="➕ По кнопкам (бесплатно)", callback_data="wk:builder")
+    kb.button(text="✨ Текстом / 🎙 Голосом", callback_data="wk:add")
+    kb.button(text="🔁 Повторить прошлую", callback_data="wk:repeat")
+    kb.button(text="⏱ Таймер отдыха", callback_data="wk:timer")
     kb.button(text="🏆 Рекорды (PR)", callback_data="wk:prs")
     kb.button(text="📋 История", callback_data="wk:history")
-    kb.button(text="🗓 Моя программа", callback_data="coach:myplan")
-    kb.button(text="📈 Прогрессия весов", callback_data="ask:progress")
-    kb.adjust(1, 2, 2)
+    kb.button(text="📚 Готовые программы", callback_data="wk:free_plans")
+    kb.button(text="📋 Моя программа", callback_data="coach:myplan")
+    kb.button(text="📐 Калькулятор 1ПМ", callback_data="wk:1rm")
+    kb.button(text="💎 ИИ-прогрессия", callback_data="ask:progress")
+    kb.adjust(2, 2, 2, 2, 2)
+    return kb.as_markup()
+
+
+def timer_kb():
+    kb = InlineKeyboardBuilder()
+    for sec, lbl in [(60, "⏱ 60с"), (90, "⏱ 90с"), (120, "⏱ 2 мин"), (180, "⏱ 3 мин")]:
+        kb.button(text=lbl, callback_data=f"timer:{sec}")
+    kb.adjust(4)
     return kb.as_markup()
 
 
@@ -90,8 +102,8 @@ def coach_kb():
     kb = InlineKeyboardBuilder()
     kb.button(text="📋 Моя программа", callback_data="coach:myplan")
     kb.button(text="🗓 Составить план", callback_data="ask:plan")
-    kb.button(text="📈 Прогрессия весов", callback_data="ask:progress")
-    kb.button(text="🥗 Меню под КБЖУ", callback_data="ask:menu")
+    kb.button(text="💎 Прогрессия весов", callback_data="ask:progress")
+    kb.button(text="💎 Меню под КБЖУ", callback_data="ask:menu")
     kb.button(text="🔍 Разбор дня", callback_data="ask:review")
     kb.button(text="🧠 Память обо мне", callback_data="coach:memory")
     kb.button(text="🧹 Новый диалог", callback_data="coach:clear")

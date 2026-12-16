@@ -4,7 +4,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from bot import db
+from bot import catalog, db
 from bot.config import config
 from bot.keyboards import BTN_PROFILE, activity_kb, gender_kb, goal_kb, main_menu
 from bot.nutrition import ACTIVITY_LEVELS, GOALS, calc_targets, step_bar
@@ -156,6 +156,9 @@ async def cmd_profile(message: Message, state: FSMContext, user: dict):
     )
     mems = await db.get_user_memories(user["id"])
     w_goal = db.water_target(user)
+    life = await db.lifetime_stats(user["id"])
+    rank_title, rank_hint = catalog.athlete_rank(life["workouts"], life["tonnage"])
+    ton_str = f"{life['tonnage'] / 1000:.1f} т" if life["tonnage"] >= 1000 else f"{life['tonnage']:.0f} кг"
     text = (
         "👤 <b>Твой профиль</b>\n\n"
         "<blockquote>"
@@ -163,6 +166,10 @@ async def cmd_profile(message: Message, state: FSMContext, user: dict):
         f"Рост: {user['height']:.0f} см · Вес: <b>{user['weight']:.1f} кг</b>\n"
         f"Активность: {ACTIVITY_LEVELS.get(str(user['activity']), user['activity'])}\n"
         f"Цель: {GOALS.get(user['goal'], user['goal'])}"
+        "</blockquote>\n\n"
+        "<blockquote>"
+        f"🏅 Ранг: <b>{rank_title}</b> <i>({rank_hint})</i>\n"
+        f"🔥 Серия дней подряд: <b>{life['streak']}</b> · Тренировок: <b>{life['workouts']}</b> · Тоннаж: <b>{ton_str}</b>"
         "</blockquote>\n\n"
         f"🎯 <b>Норма:</b> {user['cal_target']} ккал · Б {user['protein_target']} · "
         f"Ж {user['fat_target']} · У {user['carbs_target']} · 💧 {w_goal} мл\n"

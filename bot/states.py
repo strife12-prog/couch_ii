@@ -18,6 +18,8 @@ class FoodStates(StatesGroup):
 class WorkoutStates(StatesGroup):
     waiting = State()
     confirm = State()
+    builder_input = State()
+    calc_1rm = State()
 
 
 class WeightStates(StatesGroup):

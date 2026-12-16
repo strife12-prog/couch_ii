@@ -34,9 +34,12 @@ async def build_day_view(user: dict, day: str):
     totals = await db.day_totals(user["id"], day)
     water_ml = await db.get_water(user["id"], day)
     water_goal = db.water_target(user)
+    streak = await db.user_streak(user["id"])
     label = _day_label(day)
 
-    png = visuals.render_today_card(user, totals, water_ml, water_goal, label, meals_count=len(meals))
+    png = visuals.render_today_card(
+        user, totals, water_ml, water_goal, label, meals_count=len(meals), streak=streak
+    )
 
     parts = []
     if meals:
@@ -215,7 +218,7 @@ async def cmd_week(message: Message, state: FSMContext, user: dict):
         caption_parts.append(f"⚖️ Вес: <b>{weights[-1]['weight']:.1f} кг</b> ({'+' if delta >= 0 else ''}{delta:.1f} кг)")
 
     kb = InlineKeyboardBuilder()
-    kb.button(text="🧠 ИИ-анализ недели", callback_data="ask:week")
+    kb.button(text="💎 ИИ-анализ недели", callback_data="ask:week")
     kb.button(text="📓 Блокнот", callback_data="wk:open")
     kb.adjust(2)
 
