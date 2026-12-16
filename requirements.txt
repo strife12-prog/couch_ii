@@ -1,0 +1,7 @@
+aiogram>=3.15,<4
+aiohttp-socks>=0.9
+openai>=1.50
+aiosqlite>=0.20
+python-dotenv>=1.0
+pillow>=10.0
+tzdata
